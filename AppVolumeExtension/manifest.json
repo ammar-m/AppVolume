@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "AppVolume — مُازج تبويبات الصوت",
+  "description": "تحكم بمستوى صوت كل تبويب (YouTube, Google Meet, WhatsApp) على حدة والربط مع AppVolume",
+  "version": "1.0",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "activeTab",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AppVolume Tab Mixer"
+  },
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

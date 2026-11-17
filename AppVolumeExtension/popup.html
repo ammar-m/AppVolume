@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>AppVolume</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      width: 330px;
+      padding: 14px;
+      background: #1c1c1e;
+      color: #f2f2f7;
+      font-size: 13px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #2c2c2e;
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      background: #2c2c2e;
+      color: #8e8e93;
+    }
+    .badge.connected {
+      background: rgba(52, 199, 89, 0.2);
+      color: #34c759;
+    }
+    .tab-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .tab-item {
+      background: #2c2c2e;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .tab-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .tab-favicon {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      object-fit: contain;
+    }
+    .tab-title {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .tab-percent {
+      font-size: 11px;
+      color: #8e8e93;
+      font-variant-numeric: tabular-nums;
+    }
+    .tab-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mute-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 2px;
+      color: #8e8e93;
+    }
+    .mute-btn.muted {
+      color: #ff453a;
+    }
+    .slider {
+      flex: 1;
+      accent-color: #0a84ff;
+      cursor: pointer;
+    }
+    .empty {
+      text-align: center;
+      padding: 20px 10px;
+      color: #8e8e93;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <span>AppVolume</span>
+      <span style="font-size: 11px; color: #8e8e93;">تبويبات الصوت</span>
+    </div>
+    <div id="statusBadge" class="badge">جاري الاتصال…</div>
+  </div>
+
+  <div id="tabList" class="tab-list">
+    <div class="empty">جاري البحث عن التبويبات الصوتية…</div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

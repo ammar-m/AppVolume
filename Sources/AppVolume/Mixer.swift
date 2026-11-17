@@ -3,6 +3,7 @@ import CoreAudio
 import AudioToolbox
 import AppKit
 import SwiftUI
+import Darwin
 
 struct AppAudioItem: Identifiable, Equatable {
     var id: AudioObjectID { processObjectID }
@@ -34,6 +35,7 @@ final class Mixer: ObservableObject {
     @Published var masterMuted: Bool = false
     @Published private(set) var defaultDeviceID: AudioObjectID = .unknown
     @Published var permissionDenied = false
+    @Published var tabBridge = TabBridge()
 
     private var engines: [AudioObjectID: TapEngine] = [:]
     private var listeners: [PropertyListener] = []
@@ -179,19 +181,16 @@ final class Mixer: ObservableObject {
             guard pid > 0 else { continue }
             if pid == ProcessInfo.processInfo.processIdentifier { continue }
 
-            let running = NSRunningApplication(processIdentifier: pid)
-            let name = running?.localizedName
-                ?? bundleID.split(separator: ".").last.map(String.init)
-                ?? "PID \(pid)"
-            let key = storageKey(bundleID: bundleID, name: name)
+            let (name, effectiveBundleID, icon) = Self.resolveAppInfo(pid: pid, rawBundleID: bundleID)
+            let key = storageKey(bundleID: effectiveBundleID, name: name)
             let volume = defaults.object(forKey: "vol.\(key)") as? Float ?? 1.0
             let muted = defaults.bool(forKey: "mute.\(key)")
 
             items.append(AppAudioItem(processObjectID: object,
                                       pid: pid,
-                                      bundleID: bundleID,
+                                      bundleID: effectiveBundleID,
                                       name: name,
-                                      icon: running?.icon,
+                                      icon: icon,
                                       volume: volume,
                                       isMuted: muted))
         }
@@ -218,6 +217,54 @@ final class Mixer: ObservableObject {
 
     private func storageKey(bundleID: String, name: String) -> String {
         bundleID.isEmpty ? name : bundleID
+    }
+
+    private static func resolveAppInfo(pid: pid_t, rawBundleID: String) -> (name: String, bundleID: String, icon: NSImage?) {
+        // 1. Direct NSRunningApplication if it is a real app (not generic helper)
+        if let direct = NSRunningApplication(processIdentifier: pid),
+           let name = direct.localizedName, !name.isEmpty,
+           !name.lowercased().contains("helper") {
+            return (name, direct.bundleIdentifier ?? rawBundleID, direct.icon)
+        }
+
+        // 2. Walk up process tree to find parent application (e.g. Chrome for Chrome Helper)
+        var currentPID = pid
+        for _ in 0..<5 {
+            var info = proc_bsdinfo()
+            let size = proc_pidinfo(currentPID, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size))
+            guard size == MemoryLayout<proc_bsdinfo>.size else { break }
+            let ppid = pid_t(info.pbi_ppid)
+            guard ppid > 1 else { break }
+
+            if let parentApp = NSRunningApplication(processIdentifier: ppid),
+               let parentName = parentApp.localizedName, !parentName.isEmpty,
+               !parentName.lowercased().contains("helper") {
+                return (parentName, parentApp.bundleIdentifier ?? rawBundleID, parentApp.icon)
+            }
+            currentPID = ppid
+        }
+
+        // 3. Clean up helper bundle IDs (e.g. com.google.Chrome.helper -> com.google.Chrome)
+        let cleanBundle = rawBundleID
+            .replacingOccurrences(of: ".helper", with: "", options: .caseInsensitive)
+            .replacingOccurrences(of: ".WebContent", with: "")
+            .replacingOccurrences(of: ".GPU", with: "")
+
+        if !cleanBundle.isEmpty {
+            if let running = NSRunningApplication.runningApplications(withBundleIdentifier: cleanBundle).first,
+               let name = running.localizedName, !name.isEmpty {
+                return (name, running.bundleIdentifier ?? cleanBundle, running.icon)
+            }
+
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: cleanBundle) {
+                let name = FileManager.default.displayName(atPath: url.path)
+                let icon = NSWorkspace.shared.icon(forFile: url.path)
+                return (name, cleanBundle, icon)
+            }
+        }
+
+        let fallbackName = rawBundleID.split(separator: ".").last.map(String.init) ?? "PID \(pid)"
+        return (fallbackName, rawBundleID, NSRunningApplication(processIdentifier: pid)?.icon)
     }
 
     func setVolume(_ value: Float, for app: AppAudioItem) {
@@ -278,5 +325,6 @@ final class Mixer: ObservableObject {
     func shutdown() {
         for (_, engine) in engines { engine.stop() }
         engines.removeAll()
+        tabBridge.shutdown()
     }
 }

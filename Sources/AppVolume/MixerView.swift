@@ -18,6 +18,11 @@ struct MixerView: View {
 
             appsSection
 
+            if !mixer.tabBridge.tabs.isEmpty {
+                Divider()
+                tabsSection
+            }
+
             Divider()
 
             outputSection
@@ -94,6 +99,27 @@ struct MixerView: View {
                 ForEach(mixer.apps) { app in
                     AppRow(app: app, mixer: mixer)
                 }
+            }
+        }
+    }
+
+    private var tabsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("تبويبات المتصفح")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("متصل")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(.green)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(Color.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
+            }
+
+            ForEach(mixer.tabBridge.tabs) { tab in
+                TabRow(tab: tab, bridge: mixer.tabBridge)
             }
         }
     }
@@ -179,5 +205,55 @@ private struct AppRow: View {
                 .disabled(app.isMuted)
             }
         }
+    }
+}
+
+private struct TabRow: View {
+    let tab: BrowserTabItem
+    @ObservedObject var bridge: TabBridge
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                tabIcon
+                Text(tab.title).font(.system(size: 12)).lineLimit(1)
+                Spacer()
+                Text("\(Int((tab.isMuted ? 0 : tab.volume) * 100))%")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 8) {
+                Button {
+                    bridge.toggleMute(for: tab)
+                } label: {
+                    Image(systemName: tab.isMuted ? "speaker.slash.fill" : "speaker.fill")
+                        .frame(width: 16)
+                        .foregroundStyle(tab.isMuted ? Color.red : Color.secondary)
+                }
+                .buttonStyle(.plain)
+
+                Slider(value: Binding(
+                    get: { Double(tab.volume) },
+                    set: { bridge.setVolume(Float($0), for: tab) }
+                ), in: 0...1)
+                .controlSize(.small)
+                .disabled(tab.isMuted)
+            }
+        }
+    }
+
+    private var tabIcon: some View {
+        Group {
+            if tab.url.lowercased().contains("youtube.com") {
+                Image(systemName: "play.rectangle.fill").foregroundStyle(.red)
+            } else if tab.url.lowercased().contains("meet.google.com") {
+                Image(systemName: "video.fill").foregroundStyle(.green)
+            } else if tab.url.lowercased().contains("whatsapp.com") {
+                Image(systemName: "message.fill").foregroundStyle(.green)
+            } else {
+                Image(systemName: "globe").foregroundStyle(.blue)
+            }
+        }
+        .frame(width: 16, height: 16)
     }
 }
