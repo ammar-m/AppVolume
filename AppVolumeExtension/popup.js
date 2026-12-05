@@ -1,4 +1,7 @@
+let dragging = false;
+
 function render() {
+  if (dragging) return;
   chrome.runtime.sendMessage({ type: "get_state" }, (res) => {
     if (chrome.runtime.lastError || !res) return;
 
@@ -37,18 +40,21 @@ function render() {
           <button class="mute-btn ${tab.isMuted ? 'muted' : ''}" data-tab="${tab.id}">
             ${tab.isMuted ? '🔇' : '🔊'}
           </button>
-          <input type="range" class="slider" min="0" max="1" step="0.01" value="${tab.volume}" data-tab="${tab.id}" ${tab.isMuted ? 'disabled' : ''} />
+          <input type="range" dir="ltr" class="slider" min="0" max="1" step="0.01" value="${tab.volume}" data-tab="${tab.id}" ${tab.isMuted ? 'disabled' : ''} />
         </div>
       `;
 
       // Slider event
       const slider = item.querySelector(".slider");
+      const percentEl = item.querySelector(".tab-percent");
+      slider.addEventListener("pointerdown", () => { dragging = true; });
       slider.addEventListener("input", (e) => {
         const val = parseFloat(e.target.value);
-        chrome.runtime.sendMessage({ type: "set_volume", tabId: tab.id, volume: val }, () => {
-          render();
-        });
+        percentEl.textContent = Math.round(val * 100) + "%";
+        chrome.runtime.sendMessage({ type: "set_volume", tabId: tab.id, volume: val });
       });
+      slider.addEventListener("change", () => { dragging = false; render(); });
+      slider.addEventListener("pointerup", () => { dragging = false; });
 
       // Mute button event
       const muteBtn = item.querySelector(".mute-btn");

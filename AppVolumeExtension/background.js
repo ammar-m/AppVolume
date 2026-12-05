@@ -114,29 +114,26 @@ function applyVolume(tabId, volume) {
   tabVolumes[tabId] = volume;
   chrome.storage.local.set({ tabVolumes });
 
-  chrome.scripting.executeScript({
-    target: { tabId: tabId, allFrames: true },
+  const target = { tabId: tabId, allFrames: true };
+  const setVol = () => chrome.scripting.executeScript({
+    target,
+    world: "MAIN",
     func: (vol) => {
-      const elements = document.querySelectorAll('video, audio');
-      elements.forEach(el => {
-        el.volume = Math.min(1.0, Math.max(0.0, vol));
-      });
-      window.__appVolume = vol;
-      if (!window.__appVolumeObserver) {
-        window.__appVolumeObserver = new MutationObserver(() => {
-          if (window.__appVolume !== undefined) {
-            document.querySelectorAll('video, audio').forEach(el => {
-              el.volume = window.__appVolume;
-            });
-          }
-        });
-        window.__appVolumeObserver.observe(document.body || document.documentElement, {
-          childList: true,
-          subtree: true
-        });
+      if (typeof window.__appVolumeSet === "function") {
+        window.__appVolumeSet(vol);
+        return true;
       }
+      return false;
     },
     args: [volume]
+  });
+
+  setVol().then(results => {
+    // Tabs opened before the extension was installed/reloaded don't have inject.js yet
+    if (results && results.some(r => r.result === false)) {
+      return chrome.scripting.executeScript({ target, world: "MAIN", files: ["inject.js"] })
+        .then(setVol);
+    }
   }).catch(() => {});
 
   syncTabs();
